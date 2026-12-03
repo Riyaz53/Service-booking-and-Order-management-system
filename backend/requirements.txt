@@ -1,0 +1,20 @@
+# Web framework and the server that runs it
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+
+# Database: ORM, PostgreSQL driver, migrations
+SQLAlchemy==2.1.9
+psycopg2-binary==2.9.13
+alembic==1.20.1
+
+# Settings from .env and email validation for Pydantic
+pydantic-settings==2.16.3
+email-validator==2.4.0
+
+# Security: password hashing and JWT tokens
+bcrypt==5.1.0
+PyJWT==2.15.1
+
+# Testing
+pytest==9.2.0
+httpx==0.29.0

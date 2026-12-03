@@ -307,10 +307,10 @@ service-booking/
 ├── backend/                     FastAPI application
 │   ├── app/
 │   │   ├── main.py              Creates the app, adds routers, error handlers, CORS
-│   │   ├── dependencies.py      Shared helpers for routes: get_db, get_current_user, require_admin
+│   │   ├── dependencies.py      Shared helpers for routes: get_current_user, require_admin
 │   │   ├── core/
 │   │   │   ├── config.py        Reads settings from environment variables (.env)
-│   │   │   ├── database.py      Database engine and session
+│   │   │   ├── database.py      Database engine, session and get_db
 │   │   │   ├── security.py      Password hashing (bcrypt) and JWT create/verify
 │   │   │   ├── logging_config.py  Logging setup
 │   │   │   └── exceptions.py    Our custom errors (NotFound, Conflict, ...) and their handlers
