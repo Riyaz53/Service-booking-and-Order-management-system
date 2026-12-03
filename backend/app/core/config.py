@@ -5,6 +5,7 @@ All settings are read from environment variables (or the .env file),
 so passwords and secret keys are never written in the code.
 """
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,6 +33,15 @@ class Settings(BaseSettings):
     # Look for .env in the backend folder first, then in the project root.
     # extra="ignore" skips variables we don't use here (like POSTGRES_USER).
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
+
+    @field_validator("database_url")
+    @classmethod
+    def fix_postgres_prefix(cls, value: str) -> str:
+        # Hosting sites like Render give the URL as "postgres://...",
+        # but SQLAlchemy only understands "postgresql://...", so we fix it here.
+        if value.startswith("postgres://"):
+            return "postgresql://" + value[len("postgres://"):]
+        return value
 
     @property
     def cors_origin_list(self) -> list[str]:
