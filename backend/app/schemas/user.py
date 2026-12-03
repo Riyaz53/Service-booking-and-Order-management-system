@@ -20,3 +20,9 @@ class UserResponse(BaseModel):
     is_active: bool
     created_at: datetime
     # Note: hashed_password is NOT here, so it can never be sent to the client
+
+
+class UserWithStats(UserResponse):
+    """User row for the admin users list, plus how many bookings they have."""
+
+    booking_count: int

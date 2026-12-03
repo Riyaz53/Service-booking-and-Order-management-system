@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.dependencies import get_pagination, require_admin
-from app.models import BookingStatus
+from app.models import BookingStatus, UserRole
 from app.schemas.booking import BookingResponse, BookingStatusUpdate
 from app.schemas.common import Page, Pagination
 from app.schemas.service import ServiceResponse
-from app.services import booking_service, catalog_service
+from app.schemas.user import UserWithStats
+from app.services import booking_service, catalog_service, user_service
 
 router = APIRouter(
     prefix="/api/v1/admin",
@@ -78,3 +79,14 @@ def update_booking_status(
 ):
     """Change a booking's status. Invalid changes (e.g. COMPLETED -> PENDING) return 409."""
     return booking_service.update_booking_status(db, booking_id, data.status)
+
+
+@router.get("/users", response_model=Page[UserWithStats])
+def list_users(
+    role: UserRole | None = Query(None),
+    search: str | None = Query(None, max_length=100, description="Search in name and email"),
+    pagination: Pagination = Depends(get_pagination),
+    db: Session = Depends(get_db),
+):
+    """All users with their number of bookings."""
+    return user_service.list_users(db, pagination, role=role, search=search)
