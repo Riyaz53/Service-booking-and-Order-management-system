@@ -5,9 +5,12 @@ Usage in a route:
     current_user: User = Depends(get_current_user)   -> must be logged in
     admin: User = Depends(require_admin)              -> must be an admin
     customer: User = Depends(require_customer)        -> must be a customer
+    pagination: Pagination = Depends(get_pagination) -> reads ?page=&size=
 """
 
-from fastapi import Depends
+from dataclasses import dataclass
+
+from fastapi import Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -56,3 +59,25 @@ def require_customer(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role != UserRole.CUSTOMER:
         raise ForbiddenError("Only customers can do this")
     return current_user
+
+
+# ---------- Pagination ----------
+
+
+@dataclass
+class Pagination:
+    page: int
+    size: int
+
+    @property
+    def offset(self) -> int:
+        # How many rows to skip. Page 1 -> skip 0, page 2 -> skip size, ...
+        return (self.page - 1) * self.size
+
+
+def get_pagination(
+    page: int = Query(1, ge=1, description="Page number, starts at 1"),
+    size: int = Query(10, ge=1, le=100, description="Items per page (max 100)"),
+) -> Pagination:
+    """Reads ?page= and ?size= from the URL. Used by every list endpoint."""
+    return Pagination(page=page, size=size)
