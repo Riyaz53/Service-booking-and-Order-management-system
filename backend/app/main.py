@@ -16,7 +16,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging
-from app.routers import auth
+from app.routers import auth, services
 
 # Set up logging first so everything after this can log
 setup_logging(settings.log_level)
@@ -43,6 +43,7 @@ register_exception_handlers(app)
 
 # Add the endpoints from each router
 app.include_router(auth.router)
+app.include_router(services.router)
 
 
 @app.get("/health", tags=["Health"])

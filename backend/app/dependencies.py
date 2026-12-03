@@ -8,8 +8,6 @@ Usage in a route:
     pagination: Pagination = Depends(get_pagination) -> reads ?page=&size=
 """
 
-from dataclasses import dataclass
-
 from fastapi import Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -18,6 +16,7 @@ from app.core.database import get_db
 from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.core.security import decode_access_token
 from app.models import User, UserRole
+from app.schemas.common import Pagination
 
 # Reads the "Authorization: Bearer <token>" header.
 # auto_error=False so we can return our own 401 message when it's missing.
@@ -63,16 +62,6 @@ def require_customer(current_user: User = Depends(get_current_user)) -> User:
 
 # ---------- Pagination ----------
 
-
-@dataclass
-class Pagination:
-    page: int
-    size: int
-
-    @property
-    def offset(self) -> int:
-        # How many rows to skip. Page 1 -> skip 0, page 2 -> skip size, ...
-        return (self.page - 1) * self.size
 
 
 def get_pagination(

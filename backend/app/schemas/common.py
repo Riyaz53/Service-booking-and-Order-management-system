@@ -3,9 +3,24 @@ Shapes shared by many endpoints.
 """
 
 import math
+from dataclasses import dataclass
 from typing import Generic, TypeVar
 
 from pydantic import BaseModel
+
+
+@dataclass
+class Pagination:
+    """Page number and page size asked for by the client (?page=2&size=10)."""
+
+    page: int
+    size: int
+
+    @property
+    def offset(self) -> int:
+        # How many rows to skip. Page 1 -> skip 0, page 2 -> skip size, ...
+        return (self.page - 1) * self.size
+
 
 # T is a placeholder for "any item type", e.g. Page[ServiceResponse], Page[BookingResponse]
 T = TypeVar("T")
