@@ -17,8 +17,9 @@ from app.models import BookingStatus, UserRole
 from app.schemas.booking import BookingResponse, BookingStatusUpdate
 from app.schemas.common import Page, Pagination
 from app.schemas.service import ServiceResponse
+from app.schemas.stats import AdminStats
 from app.schemas.user import UserWithStats
-from app.services import booking_service, catalog_service, user_service
+from app.services import booking_service, catalog_service, stats_service, user_service
 
 router = APIRouter(
     prefix="/api/v1/admin",
@@ -90,3 +91,9 @@ def list_users(
 ):
     """All users with their number of bookings."""
     return user_service.list_users(db, pagination, role=role, search=search)
+
+
+@router.get("/stats", response_model=AdminStats)
+def get_stats(db: Session = Depends(get_db)):
+    """Counts for the admin dashboard."""
+    return stats_service.get_admin_stats(db)
