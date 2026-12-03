@@ -1,0 +1,19 @@
+# Environment files (contain secrets, never commit these)
+.env
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+.pytest_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
