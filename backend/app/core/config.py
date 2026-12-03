@@ -37,10 +37,12 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def fix_postgres_prefix(cls, value: str) -> str:
-        # Hosting sites like Render give the URL as "postgres://...",
-        # but SQLAlchemy only understands "postgresql://...", so we fix it here.
-        if value.startswith("postgres://"):
-            return "postgresql://" + value[len("postgres://"):]
+        # Hosting sites like Render give the URL as "postgres://..." or
+        # "postgresql://..." with no driver. SQLAlchemy would then pick the
+        # "psycopg" driver, but we install "psycopg2", so we name it here.
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg2://" + value[len(prefix):]
         return value
 
     @property
