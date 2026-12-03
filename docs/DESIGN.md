@@ -64,3 +64,104 @@ The assignment leaves some rules open. These are the rules this system follows, 
 - Passwords hashed with **bcrypt** (one-way, deliberately slow); plain passwords are never stored.
 - Login returns a **JWT access token** valid for **30 minutes**; the backend verifies signature and expiry on every protected request.
 - Refresh tokens are a planned bonus feature.
+
+## 2. Database Schema
+
+Three tables: `users`, `services`, `bookings`.
+Every table has an `id` primary key and `created_at` / `updated_at` timestamps (UTC).
+
+### 2.1 ER Diagram
+
+```mermaid
+erDiagram
+    USERS ||--o{ BOOKINGS : "makes"
+    SERVICES ||--o{ BOOKINGS : "is booked in"
+
+    USERS {
+        int id PK
+        varchar full_name
+        varchar email UK
+        varchar hashed_password
+        enum role "CUSTOMER or ADMIN"
+        bool is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    SERVICES {
+        int id PK
+        varchar name UK
+        text description
+        numeric price "10,2 - must be >= 0"
+        int duration_minutes "must be > 0"
+        bool is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    BOOKINGS {
+        int id PK
+        int user_id FK
+        int service_id FK
+        timestamptz start_time
+        timestamptz end_time "must be after start_time"
+        enum status "PENDING by default"
+        text notes "optional"
+        numeric price_at_booking
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+### 2.2 Relationships
+
+- **User → Bookings: one-to-many.** One user can have many bookings; each booking belongs to exactly one user.
+- **Service → Bookings: one-to-many.** One service can be booked many times; each booking is for exactly one service.
+- `bookings` is the table that links users and services.
+
+### 2.3 Tables
+
+#### users
+| Column | Type | Rules | Purpose |
+|---|---|---|---|
+| id | INTEGER | primary key | Unique id |
+| full_name | VARCHAR(100) | not null | Display name |
+| email | VARCHAR(255) | not null, **unique** | Login id; no two accounts share an email |
+| hashed_password | VARCHAR(255) | not null | bcrypt hash, never the real password |
+| role | ENUM(CUSTOMER, ADMIN) | not null, default CUSTOMER | Controls what the user can do |
+| is_active | BOOLEAN | default true | Lets an admin disable an account |
+| created_at / updated_at | TIMESTAMPTZ | set automatically | When the row was created / last changed |
+
+#### services
+| Column | Type | Rules | Purpose |
+|---|---|---|---|
+| id | INTEGER | primary key | Unique id |
+| name | VARCHAR(100) | not null, **unique** | Avoids duplicate services |
+| description | TEXT | optional | Details shown to customers |
+| price | NUMERIC(10,2) | not null, **>= 0** | Exact money value |
+| duration_minutes | INTEGER | not null, **> 0** | Used to calculate a booking's end time |
+| is_active | BOOLEAN | default true | Soft delete / hide from customers |
+| created_at / updated_at | TIMESTAMPTZ | set automatically | |
+
+#### bookings
+| Column | Type | Rules | Purpose |
+|---|---|---|---|
+| id | INTEGER | primary key | Unique id |
+| user_id | INTEGER | **FK → users.id**, ON DELETE RESTRICT | Who booked |
+| service_id | INTEGER | **FK → services.id**, ON DELETE RESTRICT | What was booked |
+| start_time | TIMESTAMPTZ | not null | When the service starts |
+| end_time | TIMESTAMPTZ | not null, **> start_time** | start_time + service duration |
+| status | ENUM(PENDING, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED) | not null, default PENDING | Current state (see 1.5) |
+| notes | TEXT | optional | Extra details from the customer |
+| price_at_booking | NUMERIC(10,2) | not null, >= 0 | Price copied at booking time (see 1.8) |
+| created_at / updated_at | TIMESTAMPTZ | set automatically | |
+
+### 2.4 Indexes
+
+| Index | Why |
+|---|---|
+| users.email (unique) | Fast login lookup, and enforces unique emails |
+| bookings.user_id | Fast "my bookings" page |
+| bookings.service_id | Fast overlap check when creating a booking |
+| bookings.status | Admin filter by status |
+| bookings.start_time | Admin filter by date, sorting by date |
