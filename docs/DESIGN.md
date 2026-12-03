@@ -165,3 +165,137 @@ erDiagram
 | bookings.service_id | Fast overlap check when creating a booking |
 | bookings.status | Admin filter by status |
 | bookings.start_time | Admin filter by date, sorting by date |
+
+## 3. API Design
+
+- All endpoints start with `/api/v1` (version 1, so a future v2 would not break old clients).
+- Request and response bodies are JSON.
+- Protected endpoints need the header `Authorization: Bearer <access_token>`.
+- Interactive docs (Swagger) are available at `/docs` when the backend is running.
+
+### 3.1 Who can call what
+
+| Label | Meaning |
+|---|---|
+| Public | No login needed |
+| Logged in | Any logged-in user (customer or admin) |
+| Customer | Logged-in user with role CUSTOMER |
+| Owner / Admin | The customer who owns the booking, or any admin |
+| Admin | Logged-in user with role ADMIN |
+
+### 3.2 Endpoints
+
+#### Health
+| Method | URL | Who | Description | Success |
+|---|---|---|---|---|
+| GET | `/health` | Public | Check that the API is running | 200 |
+
+#### Auth
+| Method | URL | Who | Body | Success | Errors |
+|---|---|---|---|---|---|
+| POST | `/api/v1/auth/register` | Public | full_name, email, password | 201 user | 409 email already registered, 422 invalid input |
+| POST | `/api/v1/auth/login` | Public | email, password | 200 access_token | 401 wrong email or password |
+| GET | `/api/v1/auth/me` | Logged in | – | 200 user | 401 missing/invalid/expired token |
+
+#### Services
+| Method | URL | Who | Body / Query | Success | Errors |
+|---|---|---|---|---|---|
+| GET | `/api/v1/services` | Public | query: search, min_price, max_price, sort_by, order, page, size | 200 paginated list (active only) | 422 bad query values |
+| GET | `/api/v1/services/{id}` | Public | – | 200 service | 404 not found or inactive |
+| POST | `/api/v1/services` | Admin | name, description, price, duration_minutes | 201 service | 409 name already exists |
+| PATCH | `/api/v1/services/{id}` | Admin | any of: name, description, price, duration_minutes, is_active | 200 service | 404, 409 |
+| DELETE | `/api/v1/services/{id}` | Admin | – | 204 (soft delete: sets is_active = false) | 404 |
+
+#### Bookings (customer side)
+| Method | URL | Who | Body / Query | Success | Errors |
+|---|---|---|---|---|---|
+| POST | `/api/v1/bookings` | Customer | service_id, start_time, notes | 201 booking (status PENDING) | 400 breaks a time rule, 404 service not found/inactive, 409 slot already booked |
+| GET | `/api/v1/bookings/me` | Customer | query: status, page, size | 200 paginated list of own bookings | – |
+| GET | `/api/v1/bookings/{id}` | Owner / Admin | – | 200 booking | 404 not found or not yours |
+| POST | `/api/v1/bookings/{id}/cancel` | Owner | – | 200 booking (status CANCELLED) | 404 not found or not yours, 409 cannot be cancelled |
+
+#### Admin
+| Method | URL | Who | Body / Query | Success | Errors |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/bookings` | Admin | query: status, service_id, date_from, date_to, sort_by, order, page, size | 200 paginated list of all bookings | 422 bad query values |
+| PATCH | `/api/v1/admin/bookings/{id}/status` | Admin | status | 200 booking | 404, 409 invalid status transition |
+| GET | `/api/v1/admin/services` | Admin | query: search, is_active, page, size | 200 paginated list (active and inactive) | – |
+| GET | `/api/v1/admin/users` | Admin | query: role, search, page, size | 200 paginated list of users | – |
+| GET | `/api/v1/admin/stats` | Admin | – | 200 counts for the admin dashboard | – |
+
+Every endpoint marked Logged in, Customer, Owner or Admin also returns **401** without a valid token, and endpoints for a specific role return **403** when called by the wrong role.
+
+### 3.3 HTTP status codes
+
+| Code | Name | When we use it |
+|---|---|---|
+| 200 | OK | Successful read or update |
+| 201 | Created | Something new was created (user, service, booking) |
+| 204 | No Content | Successful delete, nothing to return |
+| 400 | Bad Request | Input is well-formed but breaks a business rule (e.g. booking in the past) |
+| 401 | Unauthorized | Not logged in, or token invalid/expired ("who are you?") |
+| 403 | Forbidden | Logged in, but the role is not allowed ("I know you, but no") |
+| 404 | Not Found | Item does not exist, or belongs to someone else (see 1.6) |
+| 409 | Conflict | Clashes with current data: duplicate email, slot taken, invalid status change |
+| 422 | Unprocessable Entity | Input has the wrong format (missing field, bad email); returned by Pydantic |
+| 500 | Internal Server Error | Unexpected bug; logged on the server, generic message to the client |
+
+### 3.4 Error response format
+
+Every error has the same shape, so the frontend can always read `detail`:
+
+```json
+{ "detail": "This time slot is already booked" }
+```
+
+For 422 validation errors, FastAPI returns `detail` as a list of field errors.
+
+### 3.5 Pagination, filtering and sorting
+
+Every list endpoint returns the same shape:
+
+```json
+{
+  "items": [ ... ],
+  "total": 42,
+  "page": 1,
+  "size": 10,
+  "pages": 5
+}
+```
+
+- `page` starts at 1. `size` defaults to 10, maximum 100.
+- `sort_by` accepts only known columns (services: `name`, `price`, `created_at`; bookings: `start_time`, `created_at`). `order` is `asc` or `desc`.
+- Unknown sort values are rejected with 422, so users cannot sort by arbitrary columns.
+
+### 3.6 Example bodies
+
+Create booking request:
+```json
+{
+  "service_id": 3,
+  "start_time": "2026-12-10T10:00:00Z",
+  "notes": "Please call before arriving"
+}
+```
+
+Booking response:
+```json
+{
+  "id": 15,
+  "status": "PENDING",
+  "start_time": "2026-12-10T10:00:00Z",
+  "end_time": "2026-12-10T11:00:00Z",
+  "notes": "Please call before arriving",
+  "price_at_booking": "499.00",
+  "service": { "id": 3, "name": "AC Repair" },
+  "user": { "id": 7, "full_name": "Test Customer", "email": "customer@example.com" },
+  "created_at": "2026-12-03T09:15:00Z",
+  "updated_at": "2026-12-03T09:15:00Z"
+}
+```
+
+Update booking status request (admin):
+```json
+{ "status": "CONFIRMED" }
+```
