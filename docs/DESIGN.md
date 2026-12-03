@@ -299,3 +299,117 @@ Update booking status request (admin):
 ```json
 { "status": "CONFIRMED" }
 ```
+
+## 4. Project Structure
+
+```
+service-booking/
+├── backend/                     FastAPI application
+│   ├── app/
+│   │   ├── main.py              Creates the app, adds routers, error handlers, CORS
+│   │   ├── dependencies.py      Shared helpers for routes: get_db, get_current_user, require_admin
+│   │   ├── core/
+│   │   │   ├── config.py        Reads settings from environment variables (.env)
+│   │   │   ├── database.py      Database engine and session
+│   │   │   ├── security.py      Password hashing (bcrypt) and JWT create/verify
+│   │   │   ├── logging_config.py  Logging setup
+│   │   │   └── exceptions.py    Our custom errors (NotFound, Conflict, ...) and their handlers
+│   │   ├── models/              SQLAlchemy models = database tables
+│   │   │   ├── user.py
+│   │   │   ├── service.py
+│   │   │   └── booking.py
+│   │   ├── schemas/             Pydantic schemas = shape of request and response data
+│   │   │   ├── common.py        Pagination response
+│   │   │   ├── auth.py
+│   │   │   ├── user.py
+│   │   │   ├── service.py
+│   │   │   └── booking.py
+│   │   ├── routers/             HTTP endpoints only: read request, call a service function, return response
+│   │   │   ├── auth.py
+│   │   │   ├── services.py
+│   │   │   ├── bookings.py
+│   │   │   └── admin.py
+│   │   └── services/            Business logic: rules, checks, database queries
+│   │       ├── auth_service.py
+│   │       ├── catalog_service.py   Logic for the services table ("catalog" avoids the name service_service)
+│   │       ├── booking_service.py   Booking rules, row lock, status transitions
+│   │       └── user_service.py
+│   ├── alembic/                 Database migrations (versioned changes to the schema)
+│   ├── alembic.ini
+│   ├── tests/                   Pytest tests
+│   ├── scripts/seed.py          Creates the admin, a demo customer and sample services
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/                    Next.js application (TypeScript + Tailwind)
+│   ├── src/
+│   │   ├── app/                 One folder per page (Next.js App Router)
+│   │   ├── components/          Reusable UI pieces
+│   │   ├── lib/
+│   │   │   ├── api.ts           One place for all backend calls (adds token, reads errors)
+│   │   │   ├── auth-context.tsx Keeps the logged-in user and token, login/logout functions
+│   │   │   └── format.ts        Date and money formatting
+│   │   └── types/index.ts       TypeScript types matching the API responses
+│   ├── package.json
+│   └── Dockerfile
+├── docs/                        Design document, screenshots
+├── docker-compose.yml           Runs database + backend + frontend together
+├── .env.example                 List of required environment variables (no real secrets)
+└── README.md
+```
+
+### 4.1 How a request flows through the backend
+
+```
+HTTP request
+   → router         (checks login/role via dependencies, validates input with a Pydantic schema)
+   → service        (applies business rules, reads/writes the database)
+   → model          (SQLAlchemy talks to PostgreSQL)
+   ← service returns the result, or raises a custom error (e.g. ConflictError)
+   ← router returns the response; custom errors are turned into JSON by one central handler
+```
+
+- **Routers** do not contain business rules.
+- **Services** do not know about HTTP; they raise our own errors and the central handler picks the status code.
+- This keeps each file small with one job, and makes services easy to test.
+
+## 5. Frontend Pages
+
+| Page | URL | Who | APIs used |
+|---|---|---|---|
+| Login | `/login` | Public | POST /auth/login, GET /auth/me |
+| Register | `/register` | Public | POST /auth/register |
+| Customer Dashboard | `/dashboard` | Customer | GET /auth/me, GET /bookings/me |
+| Service Listing | `/services` | Public | GET /services (search, price filter, sort, pages) |
+| Service Details | `/services/[id]` | Public | GET /services/{id} |
+| Booking Creation | `/services/[id]/book` | Customer | GET /services/{id}, POST /bookings |
+| My Bookings | `/bookings` | Customer | GET /bookings/me, POST /bookings/{id}/cancel |
+| Booking Details | `/bookings/[id]` | Owner / Admin | GET /bookings/{id} (admin also: PATCH status) |
+| Admin Dashboard | `/admin` | Admin | GET /admin/stats |
+| Admin Service Management | `/admin/services` | Admin | GET /admin/services, POST/PATCH/DELETE /services |
+| Admin Booking Management | `/admin/bookings` | Admin | GET /admin/bookings, PATCH /admin/bookings/{id}/status |
+| Admin Users | `/admin/users` | Admin | GET /admin/users |
+
+### 5.1 Route protection
+- After login the token and user are kept in a React context (and the token in `localStorage` so a page refresh keeps you logged in).
+- A `ProtectedRoute` component wraps restricted pages: not logged in → redirect to `/login`; wrong role → redirect to that role's home page.
+- If any API call returns 401 (expired token), the user is logged out and sent to `/login`.
+- The frontend check is only for user experience. **Real protection is in the backend**, which checks the token and role on every request.
+
+### 5.2 Reusable components
+| Component | Used for |
+|---|---|
+| Navbar | Links change by role (customer / admin / logged out) |
+| ProtectedRoute | Role-based page protection |
+| Button, Input, Select, Textarea | Consistent form controls with error text |
+| Spinner | Loading state |
+| ErrorMessage | Shows API error `detail` |
+| EmptyState | "No bookings yet" style messages |
+| Pagination | Previous / next and page number for every list |
+| StatusBadge | Coloured label for booking status |
+| ServiceCard | One service in the listing |
+| ServiceForm | Create and edit service (admin) |
+
+### 5.3 Every data page handles three states
+1. **Loading**: spinner while waiting for the API.
+2. **Error**: message from the API with a retry option.
+3. **Empty**: friendly message when the list has no items.
