@@ -1,0 +1,4 @@
+# Files not copied into the Docker image (they are rebuilt inside it)
+node_modules/
+.next/
+.env*
