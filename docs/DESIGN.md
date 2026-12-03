@@ -16,9 +16,10 @@ The assignment leaves some rules open. These are the rules this system follows, 
 - **Why:** realistic (one provider cannot be in two places at once) while staying simple.
 
 ### 1.3 Concurrent bookings (no double booking)
-- The overlap rule is enforced **by PostgreSQL** with an **exclusion constraint** on `(service_id, time range)` for non-cancelled bookings.
-- If two requests race for the same slot, the database accepts one and rejects the other; the API returns **409 Conflict**.
-- **Why:** a "check, then insert" in application code has a race condition. The database is the single source of truth, so the rule holds even with several backend instances.
+- When a booking is created, the service's row is **locked** with `SELECT ... FOR UPDATE` inside a database transaction.
+- While the lock is held, any other booking request for the **same service** waits. The first request checks for overlapping bookings, saves, and commits; then the next request runs its check and sees that booking.
+- If the slot is taken, the API returns **409 Conflict**.
+- **Why:** a plain "check, then insert" has a race condition: two requests can both pass the check before either one saves. Locking the service row makes bookings for the same service happen one at a time. Bookings for different services do not block each other.
 
 ### 1.4 Booking time rules
 - Start time must be **in the future**.
