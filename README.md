@@ -4,6 +4,9 @@ A full-stack app where customers book home services (cleaning, AC repair, plumbi
 
 🎬 **Demo video:** [Watch on Google Drive](https://drive.google.com/file/d/13X-PY4GM3iiPc9pH5mlG-lO5Z23y-hyH/view?usp=drive_link)
 
+🌐 **Live app:** https://servicehub-web-riyaz53.onrender.com · **API docs:** https://servicehub-api-riyaz53.onrender.com/docs
+(Hosted on Render's free plan: the first visit after a quiet period can take about a minute while the server wakes up. Use the [demo accounts](#demo-accounts) to log in.)
+
 **Stack:** FastAPI · SQLAlchemy 2 · Alembic · Pydantic · PostgreSQL 16 · JWT · Next.js 16 · TypeScript · Tailwind CSS · Docker Compose · pytest
 
 ![Admin bookings](docs/screenshots/13-admin-bookings.png)
