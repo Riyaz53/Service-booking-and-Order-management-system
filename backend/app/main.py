@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging
+from app.routers import auth
 
 # Set up logging first so everything after this can log
 setup_logging(settings.log_level)
@@ -39,6 +40,9 @@ app.add_middleware(
 
 # Turn our custom errors (NotFoundError, ConflictError, ...) into JSON responses
 register_exception_handlers(app)
+
+# Add the endpoints from each router
+app.include_router(auth.router)
 
 
 @app.get("/health", tags=["Health"])
