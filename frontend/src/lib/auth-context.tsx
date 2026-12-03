@@ -28,15 +28,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // On first load: if a token was saved, ask the backend who it belongs to
   useEffect(() => {
-    if (!tokenStorage.get()) {
-      setLoading(false);
-      return;
-    }
-    authApi
-      .me()
-      .then(setUser)
-      .catch(() => tokenStorage.clear()) // token expired or invalid
-      .finally(() => setLoading(false));
+    const check = tokenStorage.get()
+      ? authApi
+          .me()
+          .then(setUser)
+          .catch(() => tokenStorage.clear()) // token expired or invalid
+      : Promise.resolve(); // no saved token, nothing to check
+    check.finally(() => setLoading(false));
   }, []);
 
   // api.ts fires this event when any request gets a 401

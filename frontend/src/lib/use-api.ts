@@ -4,33 +4,46 @@
 //
 //   const { data, loading, error, reload } = useApi(() => servicesApi.list({ page }), [page]);
 //
-// It runs the function again whenever something in `deps` changes.
+// It fetches again whenever something in `deps` changes (deps should be simple
+// values like numbers and strings).
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+type State<T> = { data: T | null; error: string | null; key: string | null };
 
 export function useApi<T>(fetcher: () => Promise<T>, deps: unknown[]) {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<State<T>>({ data: null, error: null, key: null });
   const [reloadCount, setReloadCount] = useState(0);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const load = useCallback(fetcher, deps);
+  // A text "key" for the current request. When deps or reloadCount change, the key changes.
+  const key = JSON.stringify([...deps, reloadCount]);
+
+  // Always call the latest fetcher function
+  const fetcherRef = useRef(fetcher);
+  useEffect(() => {
+    fetcherRef.current = fetcher;
+  });
 
   useEffect(() => {
     let cancelled = false; // ignore old responses if the user changed filters quickly
-    setLoading(true);
-    setError(null);
-    load()
-      .then((result) => !cancelled && setData(result))
-      .catch((err: Error) => !cancelled && setError(err.message))
-      .finally(() => !cancelled && setLoading(false));
+    fetcherRef
+      .current()
+      .then((data) => {
+        if (!cancelled) setState({ data, error: null, key });
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setState((old) => ({ data: old.data, error: err.message, key }));
+      });
     return () => {
       cancelled = true;
     };
-  }, [load, reloadCount]);
+  }, [key]);
+
+  // Still loading if the last finished request is not the current one
+  const loading = state.key !== key;
 
   const reload = useCallback(() => setReloadCount((n) => n + 1), []);
+  const setData = useCallback((data: T) => setState((old) => ({ ...old, data })), []);
 
-  return { data, loading, error, reload, setData };
+  return { data: state.data, error: loading ? null : state.error, loading, reload, setData };
 }
