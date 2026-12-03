@@ -1,0 +1,53 @@
+# Render "Blueprint": tells Render how to host the whole project.
+# Render reads this file and creates 3 things on the free plan:
+#   1. a PostgreSQL database
+#   2. the FastAPI backend (built from backend/Dockerfile)
+#   3. the Next.js frontend
+# Region is Singapore because it's the closest one to Nepal.
+
+databases:
+  - name: servicehub-db
+    plan: free
+    region: singapore
+    databaseName: booking_db
+    user: booking_user
+    ipAllowList: [] # only our Render services can connect, not the internet
+
+services:
+  # ---------- Backend ----------
+  - type: web
+    name: servicehub-api-riyaz53
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL # filled in by Render from the database above
+        fromDatabase:
+          name: servicehub-db
+          property: connectionString
+      - key: SECRET_KEY # Render makes a long random value for us
+        generateValue: true
+      - key: PORT # the port our Dockerfile starts uvicorn on
+        value: 8000
+      - key: CORS_ORIGINS # only our hosted frontend (and local dev) may call the API
+        value: https://servicehub-web-riyaz53.onrender.com,http://localhost:3000
+      - key: BUSINESS_TIMEZONE
+        value: Asia/Kathmandu
+
+  # ---------- Frontend ----------
+  - type: web
+    name: servicehub-web-riyaz53
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_API_URL # address of the backend above
+        value: https://servicehub-api-riyaz53.onrender.com
