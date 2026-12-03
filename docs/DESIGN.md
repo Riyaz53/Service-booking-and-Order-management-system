@@ -23,9 +23,9 @@ The assignment leaves some rules open. These are the rules this system follows, 
 
 ### 1.4 Booking time rules
 - Start time must be **in the future**.
-- Booking must fit within **business hours 09:00–18:00**.
+- Booking must fit within **business hours 09:00–18:00, Nepal time (Asia/Kathmandu, UTC+5:45)**. The time zone and hours are set in .env.
 - Start time at most **60 days ahead**.
-- All timestamps are stored in **UTC** (`timestamptz`); the frontend displays local time.
+- All timestamps are stored in **UTC** (`timestamptz`); the frontend displays Nepal time.
 
 ### 1.5 Booking status state machine
 

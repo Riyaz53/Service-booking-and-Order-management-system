@@ -22,6 +22,13 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
+    # Booking rules. Times are stored in UTC, but business hours are checked
+    # in this local time zone (Nepal time).
+    business_timezone: str = "Asia/Kathmandu"
+    business_open_hour: int = 9  # 09:00
+    business_close_hour: int = 18  # 18:00
+    max_days_ahead: int = 60  # how far in the future a booking can be made
+
     # Look for .env in the backend folder first, then in the project root.
     # extra="ignore" skips variables we don't use here (like POSTGRES_USER).
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
