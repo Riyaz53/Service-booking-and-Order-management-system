@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging
 
 # Set up logging first so everything after this can log
@@ -35,6 +36,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Turn our custom errors (NotFoundError, ConflictError, ...) into JSON responses
+register_exception_handlers(app)
 
 
 @app.get("/health", tags=["Health"])
