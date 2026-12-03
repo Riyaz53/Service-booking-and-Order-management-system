@@ -1,0 +1,6 @@
+# Files not copied into the Docker image
+venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+.env
