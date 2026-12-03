@@ -186,7 +186,7 @@ def cancel_booking(db: Session, booking_id: int, customer: User) -> Booking:
         raise NotFoundError("Booking not found")
 
     if booking.status not in CUSTOMER_CANCELLABLE:
-        raise ConflictError(f"A {booking.status.value} booking cannot be cancelled")
+        raise ConflictError(f"Bookings with status {booking.status.value} cannot be cancelled")
 
     if booking.start_time <= datetime.now(timezone.utc):
         raise ConflictError("This booking has already started and cannot be cancelled")
